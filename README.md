@@ -29,7 +29,7 @@ Each milestone should work end to end (Claude calls a tool, hardware moves, Clau
 
 ## Status
 
-Milestone 1 (the head) is modeled and printing. Firmware and bridge are not written yet.
+Milestone 1 (the head) is modeled and printing. Firmware is written and builds, and is waiting for hardware to test on. The bridge is not written yet.
 
 ![Head v1](hardware/cad/head/vessel-head-v1.png)
 
