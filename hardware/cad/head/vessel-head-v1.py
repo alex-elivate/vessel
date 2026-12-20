@@ -21,6 +21,27 @@ def box(x0, y0, z0, x1, y1, z1):
 def cyl(a, b, r):
     return tbm.createCylinderOrCone(P(*a), r * CM, P(*b), r * CM)
 
+def rbox(x0, y0, z0, x1, y1, z1, r, axis='z', corners=((0, 0), (0, 1), (1, 0), (1, 1))):
+    """Box with the edges parallel to axis rounded to radius r (v1.2: ABS lifts at sharp corners).
+    corners picks which edges: (iu, iv) with u, v the two other axes in x, y, z order, 0 = low, 1 = high."""
+    b = box(x0, y0, z0, x1, y1, z1)
+    lo, hi = (x0, y0, z0), (x1, y1, z1)
+    k = 'xyz'.index(axis)
+    iu, iv = [i for i in range(3) if i != k]
+    for cu, cv in corners:
+        u = (lo[iu], lo[iu] + r) if cu == 0 else (hi[iu] - r, hi[iu])
+        v = (lo[iv], lo[iv] + r) if cv == 0 else (hi[iv] - r, hi[iv])
+        a, c = list(lo), list(hi)
+        a[iu], c[iu], a[iv], c[iv] = u[0], u[1], v[0], v[1]
+        cut(b, box(*a, *c))
+        ctr = [0.0, 0.0, 0.0]
+        ctr[iu] = lo[iu] + r if cu == 0 else hi[iu] - r
+        ctr[iv] = lo[iv] + r if cv == 0 else hi[iv] - r
+        e0, e1 = list(ctr), list(ctr)
+        e0[k], e1[k] = lo[k], hi[k]
+        add(b, cyl(e0, e1, r))
+    return b
+
 def add(t, *tools):
     for s in tools:
         assert tbm.booleanOperation(t, s, UNION)
@@ -95,8 +116,8 @@ def nema_face_cuts(axis, cx, cy, cz, t0, t1, slot):
 
 # ---------------- BASE ----------------
 def make_base():
-    b = box(-45, -30, 0, 73, 30, DECK1)
-    cut(b, box(-42, -27, -1, 70, 27, DECK0))                       # hollow, open bottom
+    b = rbox(-45, -30, 0, 73, 30, DECK1, 5)                        # v1.2: rounded corners
+    cut(b, rbox(-42, -27, -1, 70, 27, DECK0, 2))                   # hollow, open bottom
     add(b, cyl((0, 0, 30), (0, 0, DECK0), 13))                     # lower bearing boss
     cut(b, cyl((0, 0, 29), (0, 0, 35), BRG_R))                     # lower 688 pocket
     cut(b, cyl((0, 0, DECK1 - 5), (0, 0, DECK1 + 1), BRG_R))       # upper 688 pocket
@@ -120,7 +141,7 @@ def make_turntable():
     add(t, cyl((0, 0, 68), (0, 0, 69), 27.2))                      # upper flange
     add(t, cyl((0, 0, 59), (0, 0, 60), 5.25))                      # standoff on bearing inner race
     add(t, cyl((0, 0, 69), (0, 0, PLATE0), 14))                    # hub, clears motor pulley
-    add(t, box(-30, -(UP_IN + UP_T), PLATE0, 30, UP_IN + UP_T, PLATE1))  # plate
+    add(t, rbox(-30, -(UP_IN + UP_T), PLATE0, 30, UP_IN + UP_T, PLATE1, 5))  # plate, v1.2 rounded
     f = box(30, -3, 70, 35, 3, PLATE0)                             # pan home finger
     add(t, rot(f, -30, (0, 0, 1), (0, 0, 0)))
     cut(t, cyl((0, 0, 58), (0, 0, PLATE1 + 1), 4.05))              # 8 mm shaft
@@ -138,7 +159,7 @@ FOOT = 6.0
 
 def make_upright(s):
     y0, y1 = sorted((s * UP_IN, s * (UP_IN + UP_T)))
-    u = box(-16, y0, PLATE1, 16, y1, AXIS_Z + 14)
+    u = rbox(-16, y0, PLATE1, 16, y1, AXIS_Z + 14, 5, 'y')        # v1.2: rounded corners
     f0, f1 = sorted((s * 52, s * UP_IN))
     add(u, box(-16, f0, PLATE1, 16, f1, PLATE1 + FOOT))
     for (x, y) in UP_SCREWS:
@@ -153,7 +174,7 @@ def make_upright(s):
     return u
 
 def make_bracket():
-    k = box(-23, 37, PLATE1, 23, 42, TM_Z + 23)
+    k = rbox(-23, 37, PLATE1, 23, 42, TM_Z + 23, 5, 'y', ((0, 1), (1, 1)))   # v1.2: top corners rounded
     add(k, box(-23, 42, PLATE1, 23, 52, PLATE1 + FOOT))
     for x0 in (-23, 20):
         add(k, box(x0, 42, PLATE1 + FOOT, x0 + 3, 52, PLATE1 + 15))
@@ -169,7 +190,7 @@ XA, ZA = 5.0, 3.2     # tilt axis in cradle coordinates
 PUL_SCREWS = [(XA - 12, ZA), (XA + 12, ZA)]
 
 def make_cradle():
-    c = box(-30.15, -46.8, -3, 33.15, 46.8, 9.4)
+    c = rbox(-30.15, -46.8, -3, 33.15, 46.8, 9.4, 3, 'z', ((1, 0), (1, 1)))   # v1.2: front corners rounded
     cut(c, box(-31, -38.8, 0, 30.15, 38.8, 7.4))                   # plate pocket 77.6 x 60.3 x 7.4
     cut(c, box(-31, -36.3, 7.3, 30.15, 36.3, 10))                  # top opening, 2.5 mm side lips
     cut(c, box(29, -15, 0, 34, 15, 10))                            # front notch for the lens hinge
@@ -204,7 +225,7 @@ def make_tilt_pulley():
     return pu
 
 def make_latch():
-    l = box(-35.15, -46.8, -3, -30.15, 46.8, 9.4)
+    l = rbox(-35.15, -46.8, -3, -30.15, 46.8, 9.4, 2, 'z', ((0, 0), (0, 1)))  # v1.2: back corners rounded
     cut(l, box(-36, -14, 0, -29, 14, 10))                          # USB-C plug notch
     for s in (-1, 1):
         cut(l, cyl((-36, s * 42.8, 3.2), (-29, s * 42.8, 3.2), 1.7))
@@ -218,7 +239,7 @@ def make_collar():
     return k
 
 def make_switch_mount():
-    s = box(0, -6, 0, 30, 6, 8)
+    s = rbox(0, -6, 0, 30, 6, 8, 2)                                # v1.2: rounded corners
     cut(s, box(2, -1.7, -1, 12, 1.7, 9))
     cut(s, cyl((2, 0, -1), (2, 0, 9), 1.7), cyl((12, 0, -1), (12, 0, 9), 1.7))
     for x in (19.0, 24.7):
