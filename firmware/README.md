@@ -49,7 +49,7 @@ One JSON object per line, 115200 baud over native USB. Any request may carry an 
 | `{"cmd":"move","joint":"pan","deg":30}` | Same as above, one joint |
 | `{"cmd":"stop"}` | `{"ok":true}`. Stopping during homing cancels the home. |
 | `{"cmd":"release"}` | `{"ok":true}`. Drivers off. Needs a new `home`. |
-| `{"cmd":"status"}` | `{"ok":true,"homed":true,"homing":false,"moving":false,"enabled":true,"fault":null,"joints":{...},"targets":{...},"limits":{"tilt":[-40,40],"pan":[-145,145]}}` |
+| `{"cmd":"status"}` | `{"ok":true,"homed":true,"homing":false,"moving":false,"enabled":true,"fault":null,"joints":{...},"targets":{...},"switches":{"tilt":false,"pan":false},"limits":{"tilt":[-40,40],"pan":[-145,145]}}` |
 
 `speed` is a fraction of the axis maximum, 0.01 to 1. The default is 0.5.
 
@@ -57,7 +57,7 @@ Unprompted events: `{"event":"ready"}` at boot, `{"event":"homed"}`, `{"event":"
 
 ## Bench setup
 
-1. Flash, open the monitor, and check that `status` answers with `"enabled":false`.
+1. Flash, open the monitor, and check that `status` answers with `"enabled":false`. No 24 V needed. Press each home switch by hand and check that `switches` shows it. An unwired switch reads `true`.
 2. With the belts off, send `home` and check each motor turns toward its switch. Flip `PAN_DIR_INVERT` or `TILT_DIR_INVERT` if not.
 3. With the belts on, slide each switch mount so the switch trips at the angle in `PAN_HOME_DEG` (-150) and `TILT_HOME_DEG` (-45).
 4. Send moves to the limits and check nothing touches.

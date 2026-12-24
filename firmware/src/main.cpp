@@ -268,6 +268,8 @@ void cmdStatus(JsonDocument &r) {
   if (fault.length()) r["fault"] = fault; else r["fault"] = nullptr;
   addJoints(r["joints"].to<JsonObject>(), false);
   addJoints(r["targets"].to<JsonObject>(), true);
+  JsonObject sw = r["switches"].to<JsonObject>();   // true: pressed, or a broken wire
+  for (Axis *a : axes) sw[a->name] = switchPressed(*a);
   JsonObject lim = r["limits"].to<JsonObject>();
   for (Axis *a : axes) {
     JsonArray l = lim[a->name].to<JsonArray>();
