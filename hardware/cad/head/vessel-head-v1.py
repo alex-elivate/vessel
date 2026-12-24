@@ -196,7 +196,7 @@ def make_cradle():
     cut(c, box(29, -15, 0, 34, 15, 10))                            # front notch for the lens hinge
     add(c, cyl((XA, -46.0, ZA), (XA, -59.5, ZA), 10))              # left hub
     add(c, box(XA - 24, -58, -3, XA - 8, -50, ZA + 3))             # tilt home finger, points back
-    cut(c, box(-40, -70, -20, 40, -46.8, -3))                      # flat bottom so it prints without support
+    cut(c, box(-40, -70, -20, 40, -45.0, -3))                      # flat bottom, reaches past the hub's inner end at y -46
     for s in (-1, 1):
         cut(c, cyl((XA, s * 40.0, ZA), (XA, s * 60.0, ZA), 4.0))  # 8 mm pin, press fit
         cut(c, cyl((-31, s * 42.8, 3.2), (-30.15 + 6.5, s * 42.8, 3.2), INS_D / 2))  # latch inserts
