@@ -12,7 +12,7 @@ Claude  <-- MCP -->  bridge/  <-- USB serial -->  firmware/  <-->  motors, senso
 (decides)            (tools on the host)          (microcontroller)  (hardware/)
 ```
 
-- **bridge/**: an MCP server on the host computer. It exposes the body as tools (`look`, `move`, `status`) and talks to the microcontroller.
+- **bridge/**: an MCP server on the host computer. It exposes the body as tools (`look`, `move`, `look_at`, `status`, `stop`) and talks to the microcontroller.
 - **firmware/**: code on the microcontroller. It drives the motors and reads the sensors, and it enforces all safety limits.
 - **hardware/**: parts list, wiring, and CAD.
 - **docs/**: pointers to the project records.
@@ -29,7 +29,7 @@ Each milestone should work end to end (Claude calls a tool, hardware moves, Clau
 
 ## Status
 
-Milestone 1 (the head) is modeled and printing. Firmware is written and builds, and is waiting for hardware to test on. The bridge is not written yet.
+Milestone 1 (the head) is printed and waiting for the last bought parts. Firmware is written and builds. The bridge is written and passes its tests against a simulated head. Neither has run on real hardware yet.
 
 ![Head v1](hardware/cad/head/vessel-head-v1.png)
 
