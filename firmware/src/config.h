@@ -25,7 +25,7 @@ constexpr float R_SENSE = 0.11f;
 constexpr uint8_t PAN_ADDR = 0;      // MS1 low, MS2 low
 constexpr uint8_t TILT_ADDR = 1;     // MS1 high, MS2 low
 constexpr uint16_t MICROSTEPS = 16;
-constexpr uint16_t PAN_CURRENT_MA = 1000;   // 17HS19-2004S1 is rated 2.0 A
+constexpr uint16_t PAN_CURRENT_MA = 800;    // Creality 42-40 (MOONS C17HD2024-01N), rating not confirmed, one listing says 1 A
 constexpr uint16_t TILT_CURRENT_MA = 600;   // 17HS12-1204S is rated 1.2 A
 constexpr float HOLD_FRACTION = 0.5f;
 
