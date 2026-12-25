@@ -278,6 +278,31 @@ void cmdStatus(JsonDocument &r) {
   }
 }
 
+// Bench check: ask each driver to identify itself. Reads only, never enables
+// a driver or moves an axis. Slow when a driver does not answer, so it is
+// refused while anything runs.
+void cmdDrivers(JsonDocument &r) {
+  bool busy = homingActive;
+  for (Axis *a : axes) busy |= a->st->isRunning();
+  if (busy) { r["ok"] = false; r["error"] = "busy"; return; }
+  r["ok"] = true;
+  for (Axis *a : axes) {
+    TMC2209Stepper &d = *a->drv;
+    JsonObject o = r["drivers"][a->name].to<JsonObject>();
+    uint32_t in = d.IOIN();
+    bool found = !d.CRCerror && (in >> 24) == 0x21;   // 0x21: TMC2209
+    o["found"] = found;
+    if (!found) continue;
+    o["en_pin"] = bool(in & 1);          // true: held off
+    o["ms1"] = bool(in & (1 << 2));
+    o["ms2"] = bool(in & (1 << 3));
+    o["step_pin"] = bool(in & (1 << 7));
+    o["dir_pin"] = bool(in & (1 << 9));
+    o["writes"] = d.IFCNT();             // counts settings the driver accepted
+    o["gstat"] = d.GSTAT();
+  }
+}
+
 void cmdMove(JsonDocument &in, JsonDocument &r) {
   if (hardFault()) { r["ok"] = false; r["error"] = "fault"; r["fault"] = fault; return; }
   if (homingActive) { r["ok"] = false; r["error"] = "homing"; return; }
@@ -332,6 +357,8 @@ void handleLine(const char *line) {
     r["ok"] = true;
   } else if (!strcmp(cmd, "status")) {
     cmdStatus(r);
+  } else if (!strcmp(cmd, "drivers")) {
+    cmdDrivers(r);
   } else if (!strcmp(cmd, "move")) {
     cmdMove(in, r);
   } else if (!strcmp(cmd, "stop")) {

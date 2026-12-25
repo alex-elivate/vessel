@@ -54,6 +54,7 @@ One JSON object per line, 115200 baud over native USB. Any request may carry an 
 | `{"cmd":"stop"}` | `{"ok":true}`. Stopping during homing cancels the home. |
 | `{"cmd":"release"}` | `{"ok":true}`. Drivers off. Needs a new `home`. |
 | `{"cmd":"status"}` | `{"ok":true,"homed":true,"homing":false,"moving":false,"enabled":true,"fault":null,"joints":{...},"targets":{...},"switches":{"tilt":false,"pan":false},"limits":{"tilt":[-40,40],"pan":[-145,145]}}` |
+| `{"cmd":"drivers"}` | `{"ok":true,"drivers":{"tilt":{"found":false},"pan":{"found":true,"en_pin":true,...}}}`. Bench check over UART. Reads only, and is refused while anything moves. |
 
 `speed` is a fraction of the axis maximum, 0.01 to 1. The default is 0.5.
 
