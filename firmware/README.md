@@ -25,6 +25,10 @@ Pins, gear ratios, currents and all safety limits are in `src/config.h`. The bri
 
 Driver UART addresses: pan MS1 low, MS2 low (address 0). Tilt MS1 high, MS2 low (address 1).
 
+On the BigTreeTech TMC2209 V1.3 boards used here, PDN_UART is the pin labelled RX. The pin labelled TX is not connected unless R10 is bridged, so leave it empty. CLK is pulled low on the board, leave it empty. EN is pulled up to VIO, so a driver stays off until the ESP32 pulls EN low.
+
+On a breadboard, put the EN to DIR row in row e and the VM to GND row in row h. The two extra pins (INDEX and DIAG) then sit over the center gap. In row d, INDEX would connect to EN.
+
 Switches use the normally closed contact, so a broken wire reads as pressed and stops the axis instead of letting it run on.
 
 Motor power is the 24 V brick, through the hardware e-stop switch, to VM on both drivers with a 47 uF capacitor at each. Join the 24 V ground to the ESP32 ground.
