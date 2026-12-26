@@ -8,7 +8,7 @@
 - `*.stl`: one file per printed part, in assembly position.
 - `vessel-head-v1.step`: the whole assembly, for any CAD program.
 - `vessel-head-v1.f3d`: the last Fusion version, 2026-12-25. Kept for reference, not updated.
-- `temp-pins.py`, `temp-pins.stl`: printed stand-ins for the 8 mm steel pins, laid out for printing.
+- `temp-pins.py`, `temp-pins.stl`, `temp-pins-small.stl`: printed stand-ins for the 8 mm steel pins, laid out for printing. Four sizes, 7.7 to 8.0 mm.
 
 Run from `hardware/cad`:
 
