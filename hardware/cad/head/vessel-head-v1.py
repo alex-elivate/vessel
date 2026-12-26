@@ -236,6 +236,7 @@ def make_collar():
     add(k, cyl((0, 0, 29.5), (0, 0, 30), 5.25))
     cut(k, cyl((0, 0, 23), (0, 0, 31), 4.05))
     cut(k, cyl((4.5, 0, 26.5), (12, 0, 26.5), INS_D / 2))
+    cut(k, cyl((3.5, 0, 26.5), (5, 0, 26.5), 1.7))                # v1.3: open the hole into the bore
     return k
 
 def make_switch_mount():
