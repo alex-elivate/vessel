@@ -33,7 +33,7 @@ Milestone 1 (the head) is printed and waiting for the last bought parts. Firmwar
 
 ![Head v1](hardware/cad/head/vessel-head-v1.png)
 
-Printed parts are in `hardware/cad/head/`. Rebuild them by running `vessel-head-v1.py` as a script in Fusion.
+Printed parts are in `hardware/cad/head/`. They are modeled in Python with build123d. Rebuild them from `hardware/cad` with `uv run python -m head.build`.
 
 ## Records
 

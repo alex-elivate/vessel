@@ -1,6 +1,6 @@
 """Temporary printed pins for head v1, used until the 8 mm steel rod arrives.
 
-Plain Python, no Fusion needed: python3 temp-pins.py writes temp-pins.stl.
+Plain Python: python3 temp-pins.py writes temp-pins.stl.
 One pan shaft and two tilt pins in each of two diameters, 7.9 and 8.0 mm.
 The 8.0 set has a groove around it. All lie on a flat, so layers run lengthwise.
 """

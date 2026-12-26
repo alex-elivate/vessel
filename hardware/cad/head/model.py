@@ -1,80 +1,15 @@
-import adsk.core, adsk.fusion, math
+"""Head v1: pan-tilt camera head, in build123d. All dimensions in mm.
 
-# All dimensions in mm. Fusion uses cm internally.
-CM = 0.1
-app = adsk.core.Application.get()
-tbm = adsk.fusion.TemporaryBRepManager.get()
-DIFF = adsk.fusion.BooleanTypes.DifferenceBooleanType
-UNION = adsk.fusion.BooleanTypes.UnionBooleanType
-INTER = adsk.fusion.BooleanTypes.IntersectionBooleanType
+Run from hardware/cad:
+    uv run python -m head.build    writes the STLs and the STEP assembly
+    uv run python -m head.check    collision checks against motors, pulleys and screws
 
-def P(x, y, z):
-    return adsk.core.Point3D.create(x * CM, y * CM, z * CM)
+Ported from a Fusion script on 2026-12-25 and compared part by part with its STEP export.
+The v1.x notes mark what changed in each revision.
+"""
+import math
 
-def box(x0, y0, z0, x1, y1, z1):
-    c = P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-    obb = adsk.core.OrientedBoundingBox3D.create(
-        c, adsk.core.Vector3D.create(1, 0, 0), adsk.core.Vector3D.create(0, 1, 0),
-        abs(x1 - x0) * CM, abs(y1 - y0) * CM, abs(z1 - z0) * CM)
-    return tbm.createBox(obb)
-
-def cyl(a, b, r):
-    return tbm.createCylinderOrCone(P(*a), r * CM, P(*b), r * CM)
-
-def rbox(x0, y0, z0, x1, y1, z1, r, axis='z', corners=((0, 0), (0, 1), (1, 0), (1, 1))):
-    """Box with the edges parallel to axis rounded to radius r (v1.2: ABS lifts at sharp corners).
-    corners picks which edges: (iu, iv) with u, v the two other axes in x, y, z order, 0 = low, 1 = high."""
-    b = box(x0, y0, z0, x1, y1, z1)
-    lo, hi = (x0, y0, z0), (x1, y1, z1)
-    k = 'xyz'.index(axis)
-    iu, iv = [i for i in range(3) if i != k]
-    for cu, cv in corners:
-        u = (lo[iu], lo[iu] + r) if cu == 0 else (hi[iu] - r, hi[iu])
-        v = (lo[iv], lo[iv] + r) if cv == 0 else (hi[iv] - r, hi[iv])
-        a, c = list(lo), list(hi)
-        a[iu], c[iu], a[iv], c[iv] = u[0], u[1], v[0], v[1]
-        cut(b, box(*a, *c))
-        ctr = [0.0, 0.0, 0.0]
-        ctr[iu] = lo[iu] + r if cu == 0 else hi[iu] - r
-        ctr[iv] = lo[iv] + r if cv == 0 else hi[iv] - r
-        e0, e1 = list(ctr), list(ctr)
-        e0[k], e1[k] = lo[k], hi[k]
-        add(b, cyl(e0, e1, r))
-    return b
-
-def add(t, *tools):
-    for s in tools:
-        assert tbm.booleanOperation(t, s, UNION)
-    return t
-
-def cut(t, *tools):
-    for s in tools:
-        assert tbm.booleanOperation(t, s, DIFF)
-    return t
-
-def copy(b):
-    return tbm.copy(b)
-
-def rot(b, deg, axis, origin):
-    m = adsk.core.Matrix3D.create()
-    m.setToRotation(math.radians(deg), adsk.core.Vector3D.create(*axis), P(*origin))
-    c = copy(b)
-    assert tbm.transform(c, m)
-    return c
-
-def move(b, dx, dy, dz):
-    m = adsk.core.Matrix3D.create()
-    m.translation = adsk.core.Vector3D.create(dx * CM, dy * CM, dz * CM)
-    assert tbm.transform(b, m)
-    return b
-
-def overlap(a, b):
-    c = copy(a)
-    ok = tbm.booleanOperation(c, b, INTER)
-    if not ok:
-        return 0.0
-    return c.volume * 1000.0  # mm3
-
+from solids import add, box, clean, cut, cyl, move, rbox, rot
 
 # ---------------- key numbers ----------------
 NEMA = 42.3
@@ -88,6 +23,7 @@ TILT_C = 60.0
 TM_Z = PLATE1 + 2 + NEMA / 2          # tilt motor axis height
 AXIS_Z = TM_Z + TILT_C                # tilt axis height
 UP_IN, UP_T = 60.0, 8.0               # upright inner face |y| and thickness
+
 
 def nema_face_cuts(axis, cx, cy, cz, t0, t1, slot):
     """Boss hole and 4 slotted M3 holes through a plate. axis 'z' or 'y'."""
@@ -115,6 +51,7 @@ def nema_face_cuts(axis, cx, cy, cz, t0, t1, slot):
     return cuts
 
 # ---------------- BASE ----------------
+
 def make_base():
     b = rbox(-45, -30, 0, 73, 30, DECK1, 5)                        # v1.2: rounded corners
     cut(b, rbox(-42, -27, -1, 70, 27, DECK0, 2))                   # hollow, open bottom
@@ -128,15 +65,16 @@ def make_base():
     return b
 
 # ---------------- TURNTABLE ----------------
+
 def make_turntable():
     t = cyl((0, 0, 60), (0, 0, 61), 27.2)                          # lower flange
     pd = 80 * 2.0 / math.pi
     od = pd - 0.508
     teeth = cyl((0, 0, 61), (0, 0, 68), od / 2)
     rc = od / 2 - 0.15
-    for i in range(80):
-        a = 2 * math.pi * i / 80
-        cut(teeth, cyl((rc * math.cos(a), rc * math.sin(a), 60.5), (rc * math.cos(a), rc * math.sin(a), 68.5), 0.6))
+    angles = [2 * math.pi * i / 80 for i in range(80)]
+    cut(teeth, *[cyl((rc * math.cos(a), rc * math.sin(a), 60.5), (rc * math.cos(a), rc * math.sin(a), 68.5), 0.6)
+                 for a in angles])
     add(t, teeth)
     add(t, cyl((0, 0, 68), (0, 0, 69), 27.2))                      # upper flange
     add(t, cyl((0, 0, 59), (0, 0, 60), 5.25))                      # standoff on bearing inner race
@@ -157,6 +95,7 @@ UP_SCREWS = [(sx * 10, sy * 56) for sx in (-1, 1) for sy in (-1, 1)]
 BR_SCREWS = [(-16, 47), (16, 47)]   # v1.1: was 18, heads hit the side ribs
 FOOT = 6.0
 
+
 def make_upright(s):
     y0, y1 = sorted((s * UP_IN, s * (UP_IN + UP_T)))
     u = rbox(-16, y0, PLATE1, 16, y1, AXIS_Z + 14, 5, 'y')        # v1.2: rounded corners
@@ -172,6 +111,7 @@ def make_upright(s):
     if s < 0:   # tilt switch-mount insert
         cut(u, cyl((-12, -UP_IN + 1, AXIS_Z - 24), (-12, -UP_IN - 6.5, AXIS_Z - 24), INS_D / 2))
     return u
+
 
 def make_bracket():
     k = rbox(-23, 37, PLATE1, 23, 42, TM_Z + 23, 5, 'y', ((0, 1), (1, 1)))   # v1.2: top corners rounded
@@ -189,6 +129,7 @@ def make_bracket():
 XA, ZA = 5.0, 3.2     # tilt axis in cradle coordinates
 PUL_SCREWS = [(XA - 12, ZA), (XA + 12, ZA)]
 
+
 def make_cradle():
     c = rbox(-30.15, -46.8, -3, 33.15, 46.8, 9.4, 3, 'z', ((1, 0), (1, 1)))   # v1.2: front corners rounded
     cut(c, box(-31, -38.8, 0, 30.15, 38.8, 7.4))                   # plate pocket 77.6 x 60.3 x 7.4
@@ -204,6 +145,7 @@ def make_cradle():
         cut(c, cyl((x, 47.8, z), (x, 46.8 - 6.5, z), INS_D / 2))
     return c
 
+
 def make_tilt_pulley():
     pu = cyl((XA, 46.8, ZA), (XA, 50, ZA), 14)
     add(pu, cyl((XA, 50, ZA), (XA, 51, ZA), 20.85))
@@ -211,10 +153,9 @@ def make_tilt_pulley():
     od = pd - 0.508
     rc = od / 2 - 0.15
     teeth = cyl((XA, 51, ZA), (XA, 58, ZA), od / 2)
-    for i in range(60):
-        a = 2 * math.pi * i / 60
-        cut(teeth, cyl((XA + rc * math.cos(a), 50.5, ZA + rc * math.sin(a)),
-                       (XA + rc * math.cos(a), 58.5, ZA + rc * math.sin(a)), 0.6))
+    angles = [2 * math.pi * i / 60 for i in range(60)]
+    cut(teeth, *[cyl((XA + rc * math.cos(a), 50.5, ZA + rc * math.sin(a)),
+                     (XA + rc * math.cos(a), 58.5, ZA + rc * math.sin(a)), 0.6) for a in angles])
     add(pu, teeth)
     add(pu, cyl((XA, 58, ZA), (XA, 59, ZA), 20.85))
     add(pu, cyl((XA, 59, ZA), (XA, 59.5, ZA), 5.25))               # standoff on bearing inner race
@@ -224,12 +165,14 @@ def make_tilt_pulley():
         cut(pu, cyl((x, 56, z), (x, 60, z), 3.0))                  # screw head counterbore
     return pu
 
+
 def make_latch():
     l = rbox(-35.15, -46.8, -3, -30.15, 46.8, 9.4, 2, 'z', ((0, 0), (0, 1)))  # v1.2: back corners rounded
     cut(l, box(-36, -14, 0, -29, 14, 10))                          # USB-C plug notch
     for s in (-1, 1):
         cut(l, cyl((-36, s * 42.8, 3.2), (-29, s * 42.8, 3.2), 1.7))
     return l
+
 
 def make_collar():
     k = cyl((0, 0, 23.5), (0, 0, 29.5), 11)
@@ -239,6 +182,7 @@ def make_collar():
     cut(k, cyl((3.5, 0, 26.5), (5, 0, 26.5), 1.7))                # v1.3: open the hole into the bore
     return k
 
+
 def make_switch_mount():
     s = rbox(0, -6, 0, 30, 6, 8, 2)                                # v1.2: rounded corners
     cut(s, box(2, -1.7, -1, 12, 1.7, 9))
@@ -247,80 +191,16 @@ def make_switch_mount():
         cut(s, cyl((x, 0, 2), (x, 0, 9), 0.85))                    # M2 self-tapping pilots
     return s
 
-# dummies for checking only
-def dummies():
-    pan_motor = box(PAN_C - NEMA / 2, -NEMA / 2, 4, PAN_C + NEMA / 2, NEMA / 2, DECK0)
-    pan_pulley = cyl((PAN_C, 0, 60), (PAN_C, 0, 75.5), 8)
-    tilt_motor = box(-NEMA / 2, 7, TM_Z - NEMA / 2, NEMA / 2, 37, TM_Z + NEMA / 2)
-    tilt_pulley = cyl((0, 42.5, TM_Z), (0, 58.5, TM_Z), 8)
-    barrel = cyl((30.15, 0, ZA + 5), (30.15 + 23.6, 0, ZA + 5), 9)  # rough lens barrel, cradle coords
-    return pan_motor, pan_pulley, tilt_motor, tilt_pulley, barrel
 
-
-def run(_context: str):
-    doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType)
-    design = adsk.fusion.Design.cast(app.activeProduct)
-    design.designType = adsk.fusion.DesignTypes.DirectDesignType
-    root = design.rootComponent
-    base = make_base()
-    tt = make_turntable()
-    cr = make_cradle()
-    la = make_latch()
-    tpu = make_tilt_pulley()
-    upl, upr, brk = make_upright(-1), make_upright(1), make_bracket()
-    pm, pp, tm, tp, bar = dummies()
-    # place cradle so its axis sits on world (0, y, AXIS_Z)
-    for b in (cr, la, bar, tpu):
-        move(b, -XA, 0, AXIS_Z - ZA)
-    col = make_collar()
-    sw = make_switch_mount()
-    print("volumes mm3:", {k: round(v.volume * 1000) for k, v in
-          dict(base=base, turntable=tt, cradle=cr, latch=la, collar=col, switch=sw, tilt_pulley=tpu, upright_l=upl, upright_r=upr, bracket=brk).items()})
-    # static checks
-    print("base-turntable", round(overlap(base, tt), 2))
-    print("base-collar", round(overlap(base, col), 2))
-    print("turntable-collar", round(overlap(tt, col), 2))
-    print("cradle-latch", round(overlap(cr, la), 2))
-    print("pan motor-base", round(overlap(pm, base), 2))
-    print("tilt motor-turntable", round(overlap(tm, tt), 2))
-    fixed = [("turntable", tt), ("upright L", upl), ("upright R", upr), ("bracket", brk)]
-    for i in range(len(fixed)):
-        for j in range(i + 1, len(fixed)):
-            v = overlap(fixed[i][1], fixed[j][1])
-            if v > 0.01: print("FIXED", fixed[i][0], fixed[j][0], round(v, 2))
-    for nm, part in fixed:
-        v = overlap(tm, part)
-        if v > 0.01: print("tilt motor vs", nm, round(v, 2))
-    print("cradle-pulley", round(overlap(cr, tpu), 2))
-    # pan sweep uses the whole upper assembly
-    upper = copy(tt)
-    for part in (upl, upr, brk, cr, la, tpu, tm):
-        add(upper, copy(part))
-    # pan sweep
-    for ang in range(-150, 151, 30):
-        r = rot(upper, ang, (0, 0, 1), (0, 0, 0))
-        v1, v2 = overlap(r, base), overlap(r, pp)
-        if v1 > 0.01 or v2 > 0.01:
-            print("PAN", ang, "base", round(v1, 2), "motor pulley", round(v2, 2))
-    # tilt sweep
-    for ang in range(-45, 46, 5):
-        o = (0, 0, AXIS_Z)
-        c2 = rot(cr, ang, (0, 1, 0), o); l2 = rot(la, ang, (0, 1, 0), o); b2 = rot(bar, ang, (0, 1, 0), o)
-        p2 = rot(tpu, ang, (0, 1, 0), o)
-        res = {}
-        for nm, part in (("cradle", c2), ("latch", l2), ("barrel", b2), ("tilt pulley", p2)):
-            for on, other in fixed + [("tilt motor", tm), ("motor pulley", tp)]:
-                v = overlap(part, other)
-                if v > 0.01:
-                    res[nm + "/" + on] = round(v, 1)
-        if res:
-            print("TILT", ang, res)
-    names = [("Base", base), ("Turntable", tt), ("Upright left", upl), ("Upright right", upr),
-             ("Tilt motor bracket", brk), ("Cradle", cr), ("Cradle latch", la), ("Tilt pulley", tpu),
-             ("Shaft collar", col), ("Switch mount", sw)]
-    move(sw, -45, 0, DECK1)  # sit the pan switch mount on the deck for the picture
-    for nm, body in names:
-        occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create())
-        occ.component.name = nm
-        occ.component.bRepBodies.add(body).name = nm
-    print("AXIS_Z", AXIS_Z, "TM_Z", TM_Z)
+def assembly():
+    """Every part in assembly position, by STL file name."""
+    parts = {
+        "base": make_base(), "turntable": make_turntable(),
+        "upright-left": make_upright(-1), "upright-right": make_upright(1),
+        "tilt-motor-bracket": make_bracket(),
+        "cradle": make_cradle(), "cradle-latch": make_latch(), "tilt-pulley": make_tilt_pulley(),
+        "shaft-collar": make_collar(), "switch-mount": make_switch_mount(),
+    }
+    for name in ("cradle", "cradle-latch", "tilt-pulley"):     # put the tilt axis at world (0, y, AXIS_Z)
+        move(parts[name], -XA, 0, AXIS_Z - ZA)
+    return {name: clean(b) for name, b in parts.items()}

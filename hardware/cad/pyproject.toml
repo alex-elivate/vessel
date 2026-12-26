@@ -1,0 +1,9 @@
+[project]
+name = "vessel-cad"
+version = "0.1.0"
+description = "Parametric CAD for Vessel, in build123d"
+requires-python = ">=3.12,<3.14"
+dependencies = ["build123d>=0.9"]
+
+[tool.uv]
+package = false
